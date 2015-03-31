@@ -74,7 +74,7 @@ void postcall_closure( common::connection_iface &, rpc::lowlevel_unit & )
 
 Сам тип common::postcall_closure_type описан в [vtrc-common/vtrc-closure.h](https://github.com/newenclave/vtrc/blob/master/include/vtrc-common/vtrc-closure.h#L30)
 
-Второе отличие состоит в том, что теперь и клиент, и сервер работают по именованным пайпам. Теперь в main вместо создания точки tcp, создается только  [pipe](https://github.com/newenclave/vtrc/blob/master/examples/hello-win-impersonate/server/main.cpp#L139)
+Второе отличие состоит в том, что теперь и клиент, и сервер работают по именованным пайпам. Теперь в main вместо создания точки tcp, создается [pipe](https://github.com/newenclave/vtrc/blob/master/examples/hello-win-impersonate/server/main.cpp#L139)
 
 ```cpp
  vtrc::shared_ptr<server::listener>
