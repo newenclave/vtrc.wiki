@@ -1,12 +1,12 @@
 #Не закончено
 
-Protocol: https://github.com/newenclave/vtrc-docs/blob/master/ru/howto.md#protocol
+Protocol: https://github.com/newenclave/vtrc/wiki/RU:-Howto.#protocol
 
-Common: https://github.com/newenclave/vtrc-docs/blob/master/ru/howto.md#common
+Common: https://github.com/newenclave/vtrc/wiki/RU:-Howto.#common
 
-Server: https://github.com/newenclave/vtrc-docs/blob/master/ru/howto.md#server
+Server: https://github.com/newenclave/vtrc/wiki/RU:-Howto.#server
 
-Client: https://github.com/newenclave/vtrc-docs/blob/master/ru/howto.md#client
+Client: https://github.com/newenclave/vtrc/wiki/RU:-Howto.#client
 
 Hello sample: https://github.com/newenclave/vtrc/tree/master/examples/hello
 
@@ -204,16 +204,16 @@ Application — это основной механизм общения библ
 У  application имеется 4 (четыре) конструктора.
 
 ````cpp
-        application( );
+    application( );
 ````
 
 Говорит классу, что он должен сам создать себе io_service. Один. Этот io_service  будет использован как для IO операций, так и для вызовов. В этом случае пользователь библиотеки сам определяет как запускать обработку данного io_service. ```boost::asio::io_service &get_io_service( );``` и ```boost::asio::io_service &get_rpc_service( );``` возвращают ссылку на один и тот же объект.
 
 
 ````cpp
-        application( boost::asio::io_service &ios );
-        application( boost::asio::io_service &ios,
-                     boost::asio::io_service &rpc_ios);
+    application( boost::asio::io_service &ios );
+    application( boost::asio::io_service &ios,
+                 boost::asio::io_service &rpc_ios);
 
 ````
 
@@ -226,7 +226,7 @@ Application — это основной механизм общения библ
 Вариант с 2 параметрами (2 ссылки на io_service; ios, rpc_ios ), говорит приложению использовать раздельную схему обработки IO и вызовов. Это позволяет более тонко контролировать ресурсы системы. Так же это позволяет избежать "забивания" одного диспетчера и невозможности обрабатывать ввод-вывод.
 
 ````cpp
-        application( common::pool_pair &pools );
+    application( common::pool_pair &pools );
 
 ````
 
