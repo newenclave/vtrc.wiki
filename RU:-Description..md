@@ -6,7 +6,8 @@
 + Boost (http://boost.org/)
 + Google Protocol Buffers (https://code.google.com/p/protobuf/) далее просто Protobuf
 + Используется реализация sha2 Аарона Д. Гиффорда (http://www.aarongifford.com/). Включена в состав проекта.
-
++ Используется реализация ChaCha20 от D. J. Bernstein. Включена в состав проекта.
++ Опционально. OpenSSL.
 
 ##Основные возможности:
 
