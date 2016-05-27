@@ -98,47 +98,24 @@ public:
 };
 ```
 
-#### Application
+#### make_service
 
-Второй класс в исходнике - основное приложение. Наследник от vtrc::server::application
+Второе, что описано в исходнике -- функция-фабрика, для создания нашего сервиса. Она будет вызвана в момент, когда клиент будет обращаться к сервису первый раз. 
 ```cpp
-class hello_application: public server::application {
-    
-    /// удобный typedef.
-    typedef common::rpc_service_wrapper     wrapper_type;
-    typedef vtrc::shared_ptr<wrapper_type>  wrapper_sptr;
-
-public:
-
-    /// принимает класс common::thread_pool и берет из него ссылку на io_service
-    ///         который необходим для работы приложения.
-    hello_application( common::thread_pool &tp )
-        :server::application(tp.get_io_service( ))
-    { }
-    
-    /// Основной метод!
-    /// принимает интерфейс клиента и имя запрашиваемого сервиса.
-    /// возвращает обертку, содержащую экземпляр нашего сервиса (hello_service_impl)
-    wrapper_sptr get_service_by_name( common::connection_iface* connection,
-                                      const std::string &service_name )
-    {
-        /// проверим действительно ли клиент запросил наш сервис
-        /// и если да, то создадим экземпляр hello_service_impl и обертку для него
-        if( service_name == hello_service_impl::service_name( ) ) {
-             
-             /// сервис 
-             hello_service_impl *new_impl = new hello_service_impl(connection);
-            
-             /// вернем обертку.
-             return vtrc::make_shared<wrapper_type>( new_impl );
-
-        }
-        /// клиент запросил что-то не то. вернем пустой указатель, 
-        /// который обозначит отсутствие сервиса и отправит клиенту ошибку
-        return wrapper_sptr( );
+vtrc::shared_ptr<google::protobuf::Service> make_service(
+                                           common::connection_iface* connection,
+                                           const std::string &service_name )
+{
+    if( service_name == hello_service_impl::service_name( ) ) { /// проверим это ли у нас попросили
+        std::cout << "Create service " << service_name
+                  << " for " << connection->name( )
+                  << "\n";
+        return vtrc::make_shared<hello_service_impl>( connection ); /// вернем shared_ptr на наш сервис.
     }
+    /// или вернем пустой указатель, если не можем отдаьт клиенту сервис.
+    return vtrc::shared_ptr<google::protobuf::Service>( ); 
+}
 
-};
 ```
 
 Теперь у нас есть все, что нужно для исполнения удаленного вызова для клиентов.
@@ -146,7 +123,7 @@ public:
 
 #### main
 
-Функция main создает наш ```hello_application``` и запускает слушателя, который будет принимать клиентов и передавать их на обслуживание приложению (```server::application```)
+Функция main создает ```server::application```, назначает фабрику сервисов и запускает слушателя, который будет принимать клиентов и передавать их на обслуживание приложению;
 
 ```cpp
 int main( int argc, const char **argv )
@@ -173,8 +150,11 @@ int main( int argc, const char **argv )
     /// Например common::thread_pool tp( 2 );
     common::thread_pool tp;
     
-    /// экземпляр нашего приложения
-    hello_application app( tp );
+    /// экземпляр приложения
+    server::application app( tp.get_io_service( ) );
+
+    /// назначим фабрику
+    app.assign_service_factory( &make_service );
 
     /// в случае некорректных данных (неправильная строка с IP)
     /// либо в случае системных ошибок (например невозможность открыть порт, потому что уже занят)
