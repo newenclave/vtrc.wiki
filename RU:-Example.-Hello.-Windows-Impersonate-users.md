@@ -11,80 +11,108 @@ HELLO
 
 Суть в том, что клиент, приходящий по именованному пайпу может быть идентифицирован системой. Потоку, находящемуся под имперсонацией будут присвоены права данного пользователя и он сможет получать доступ к ресурсам данного пользователя, но при этом система не позволит ему получить доступ к ресурсам чужим. Например каждый клиент сможет получать доступ к своей HKEY_CURRENT_USER реестра, либо к своему домашнему каталогу FS.
 
-Итак. Первое отличие от примера Hello -- наличие 2 вызовов.
+Итак. Первое отличие от примера Hello -- наличие сервиса-обертки, которая будет возвращаться вместо дефольной и 2 вызовов, которые будут делаться ДО каждого вызова и ПОСЛЕ.
 ```cpp
 void precall_closure( common::connection_iface &ci,
-                      const google::protobuf::MethodDescriptor *meth,
-                      rpc::lowlevel_unit & )
+       const google::protobuf::MethodDescriptor *meth )
 {
-...
+....
 }
-void postcall_closure( common::connection_iface &, rpc::lowlevel_unit & )
+
+void postcall_closure( )
 {
-...
+....
 }
 ```
-Данные вызовы вызываются соответственно ДО любого вызова со стороны клинета и ПОСЛЕ. Библиотека гарантирует, что вызовы будут сделаны в одном и том же потоке.
-Соответственно в первом потоке нам нужно имперсонировать клиента, во втором -- сделать Revert (вернуть как 
+Соответственно в первом вызове нам нужно имперсонировать клиента, во втором -- сделать Revert (вернуть как 
 было). 
 
 ###Полный Код:
 ```cpp
 void precall_closure( common::connection_iface &ci,
-       const google::protobuf::MethodDescriptor *meth,
-       rpc::lowlevel_unit & )
+       const google::protobuf::MethodDescriptor *meth )
 {
-    // от интерфейса получим нативный хендл и воспользуемся им для имперсонации
-    BOOL res = ImpersonateNamedPipeClient( ci.native_handle( ).value.win_handle ); 
-    // проверим на ошибку
+    BOOL res = ImpersonateNamedPipeClient( ci.native_handle( ).value.win_handle );
+
     if( !res ) {
         std::cerr << "ImpersonateNamedPipeClient failed for " 
             <<  meth->full_name( )
             << ": " << GetLastError( ) << "\n"
             ;
-        // из этого вызова МОЖНО кинуть исключение.
-        // клиент получит такое же, что будет обозначать неудачный вызов функции
-        // vtrc::common::throw_system_error( GetLastError( ) );  
+    } else {
+        std::cout << "ImpersonateNamedPipeClient Ok."
+                  << "\n"
+                ;    
     }
 }
 
-// выполнятеся ПОСЛЕ любого вызова
-// У postcall свои правила.
-// из нее НЕЛЬЗЯ кидать исключений.
-void postcall_closure( common::connection_iface &, rpc::lowlevel_unit & )
+void postcall_closure( )
 {
-    // сделаем возврат к своим исходным правам
     BOOL res = RevertToSelf( );
-    // если ошибка, то просто скажем об этом на консоль
     if( !res ) {
         std::cerr << "RevertToSelf failed " 
             << GetLastError( ) << "\n";
             ;
-        // Кидать исключений тут нельзя
-        // vtrc::common::throw_system_error( GetLastError( ) );  
+    } else {
+        std::cout << "RevertToSelf Ok."
+            << "\n"
+            ;
     }
 }
 ```
-##Установка вызовов.
+##Использование вызовов.
+Для использования нужно дописать обертку для сервиса, которая будет использоваться бибилиотекой вместо той, что по-дефолту:
 
-Каждому клиенту можно установить данные вызовы в качестве ПРЕ и ПОСТ вызовов. Для этого используется listener, который имеет 2 метода: 
 ```cpp
-    void set_precall( const common::precall_closure_type &func );
-    void set_postcall( const common::postcall_closure_type &func );
+
+    typedef common::rpc_service_wrapper                   wrapper_type;
+    typedef vtrc::shared_ptr<wrapper_type>                wrapper_sptr;
+    
+    class service_wrapper: public wrapper_type {
+        common::connection_iface* c_;
+    public:
+        service_wrapper( common::connection_iface* c, service_type *svc )
+            :wrapper_type(svc)
+            ,c_(c)
+        { }
+        /// метод call_method вируальный и именно он исполняется библиотекой,
+        /// когда ей необходимло сделать вызов
+        void call_method( const method_type *method,
+            google::protobuf::RpcController* controller,
+            const google::protobuf::Message* request,
+            google::protobuf::Message* response,
+            google::protobuf::Closure* done )
+        {
+            precall_closure( *c_, method ); /// перед вызовом
+            ///  call_default делает то, что делает библиотека обычно
+            /// вызывает указанный метод сервиса.
+            call_default( method, controller, 
+                          request, response, done );
+            postcall_closure( );  /// перед вызовом
+        }
+    };
 ```
 
-Сам тип common::postcall_closure_type описан в [vtrc-common/vtrc-closure.h](https://github.com/newenclave/vtrc/blob/master/include/vtrc-common/vtrc-closure.h#L30)
+И теперь в вызове get_service_by_name приложения вернем указатель на нашу обертку: 
+```cpp
+    wrapper_sptr get_service_by_name( common::connection_iface* c,
+                                      const std::string &service_name )
+    {
+        if( service_name == hello_service_impl::service_name( ) ) {
+
+             hello_service_impl *new_impl = new hello_service_impl(c);
+             return vtrc::make_shared<service_wrapper>( c, new_impl );
+
+        }
+        return wrapper_sptr( );
+    }
+```
 
 Второе отличие состоит в том, что теперь и клиент, и сервер работают по именованным пайпам. Теперь в main вместо создания точки tcp, создается [pipe](https://github.com/newenclave/vtrc/blob/master/examples/hello-win-impersonate/server/main.cpp#L139)
 
 ```cpp
  vtrc::shared_ptr<server::listener>
             pipe( server::listeners::local::create( app, address ) );
-```
-И далее это точке устанавливаются ПРЕ и ПОСТ вызовы
-```cpp
-    pipe->set_precall( &precall_closure ); // тут можно использовать и лямбды (если сборка с С++11),
-    pipe->set_postcall( &postcall_closure); // и vtrc::bind, который опять же либо std::bind, либо boost::bind
 ```
 
 Далее все происходит ровно так же, как и в примере Hello. Криенты приходят, получают свою строку с приветствием и уходят. Но на этот раз в строку вписывается имя системного пользователя, который пришел к сервису. 
