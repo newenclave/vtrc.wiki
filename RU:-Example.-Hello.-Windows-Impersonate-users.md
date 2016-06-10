@@ -11,56 +11,49 @@ HELLO
 
 Суть в том, что клиент, приходящий по именованному пайпу может быть идентифицирован системой. Потоку, находящемуся под имперсонацией будут присвоены права данного пользователя и он сможет получать доступ к ресурсам данного пользователя, но при этом система не позволит ему получить доступ к ресурсам чужим. Например каждый клиент сможет получать доступ к своей HKEY_CURRENT_USER реестра, либо к своему домашнему каталогу FS.
 
-Итак. Первое отличие от примера Hello -- наличие сервиса-обертки, которая будет возвращаться вместо дефольной и 2 вызовов, которые будут делаться ДО каждого вызова и ПОСЛЕ.
+Итак. Первое отличие от примера Hello -- наличие сервиса-обертки, которая будет возвращаться вместо дефольной класса, экземпляры которого в конструкторе имперсонируют клиента, а в деструкторе делают RevertToSelf.
 ```cpp
-void precall_closure( common::connection_iface &ci,
-       const google::protobuf::MethodDescriptor *meth )
-{
-....
-}
-
-void postcall_closure( )
-{
-....
-}
-```
-Соответственно в первом вызове нам нужно имперсонировать клиента, во втором -- сделать Revert (вернуть как 
-было). 
-
-###Полный Код:
-```cpp
-void precall_closure( common::connection_iface &ci,
-       const google::protobuf::MethodDescriptor *meth )
-{
-    BOOL res = ImpersonateNamedPipeClient( ci.native_handle( ).value.win_handle );
-
-    if( !res ) {
-        std::cerr << "ImpersonateNamedPipeClient failed for " 
-            <<  meth->full_name( )
-            << ": " << GetLastError( ) << "\n"
-            ;
-    } else {
-        std::cout << "ImpersonateNamedPipeClient Ok."
-                  << "\n"
-                ;    
+class impersonator {
+    bool impersonated_;
+public:
+    impersonator( common::connection_iface *cl,
+        const google::protobuf::MethodDescriptor *meth )
+        :impersonated_( false )
+    {
+        BOOL res = ImpersonateNamedPipeClient(
+            cl->native_handle( ).value.win_handle );
+        if( !res ) {
+            std::cerr << "ImpersonateNamedPipeClient failed for "
+                << meth->full_name( )
+                << ": " << GetLastError( ) << "\n"
+                ;
+        } else {
+            impersonated_ = true;
+            std::cout << "ImpersonateNamedPipeClient Ok."
+                << "\n"
+                ;
+        }
     }
-}
 
-void postcall_closure( )
-{
-    BOOL res = RevertToSelf( );
-    if( !res ) {
-        std::cerr << "RevertToSelf failed " 
-            << GetLastError( ) << "\n";
-            ;
-    } else {
-        std::cout << "RevertToSelf Ok."
-            << "\n"
-            ;
+    ~impersonator( )
+    {
+        if( impersonated_ ) {
+            BOOL res = RevertToSelf( );
+            if( !res ) {
+                std::cerr << "RevertToSelf failed "
+                    << GetLastError( ) << "\n";
+                ;
+            } else {
+                std::cout << "RevertToSelf Ok."
+                    << "\n"
+                    ;
+            }
+        }
     }
-}
+};
 ```
-##Использование вызовов.
+
+##Использование имперсонатора.
 Для использования нужно дописать обертку для сервиса, которая будет использоваться бибилиотекой вместо той, что по-дефолту:
 
 ```cpp
@@ -83,12 +76,11 @@ void postcall_closure( )
             google::protobuf::Message* response,
             google::protobuf::Closure* done )
         {
-            precall_closure( *c_, method ); /// перед вызовом
-            ///  call_default делает то, что делает библиотека обычно
+            impersonator( c_, method ); /// конструктор имперсонирует
+            /// call_default делает то, что делает библиотека обычно
             /// вызывает указанный метод сервиса.
             call_default( method, controller, 
                           request, response, done );
-            postcall_closure( );  /// перед вызовом
         }
     };
 ```
