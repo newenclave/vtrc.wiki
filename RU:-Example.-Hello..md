@@ -3,7 +3,7 @@
 
 Простой пример использования библиотечки.
 
-##Protocol 
+## Protocol 
 
 Протокол декларирован в proto-файле (https://github.com/newenclave/vtrc/blob/master/examples/hello/protocol/hello.proto). 
 
@@ -30,7 +30,7 @@ service hello_service {            // описание сервиса.
 ```
 
 
-##Server 
+## Server 
 
 Файлы *.h
 ```cpp
@@ -206,7 +206,7 @@ int main( int argc, const char **argv )
 
 С сервером примера всё.
 
-##Client
+## Client
 
 С клиентом всё немного проще. Клиент должен только соединиться и предоставить канал для Stub-классов сервисов. 
 
