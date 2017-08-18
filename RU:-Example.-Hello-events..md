@@ -47,13 +47,13 @@ service hello_events {
 Поэтому в заголовках вместо 
 
 ```cpp
-#include "vtrc-common/vtrc-thread-pool.h"
+#include "vtrc/common/thread-pool.h"
 
 ```
 будет включен 
 
 ```cpp
-#include "vtrc-common/vtrc-pool-pair.h"
+#include "vtrc/common/pool-pair.h"
 ```
 Эта пара позволяет разделить обработку системных событий и выполнение удалённых вызовов. 
 
@@ -82,7 +82,7 @@ service hello_events {
 Кроме того подключен хедер для работы с оберткой Stub-классов
 
 ```cpp
-#include "vtrc-common/vtrc-stub-wrapper.h"
+#include "vtrc/common/stub-wrapper.h"
 ```
 
 #### Канал первый, вызов события.
