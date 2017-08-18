@@ -34,12 +34,12 @@ service hello_service {            // описание сервиса.
 
 Файлы *.h
 ```cpp
-#include "vtrc-server/vtrc-application.h"  // для основного класса server::application
-#include "vtrc-server/vtrc-listener-tcp.h" // слушатель TCP
+#include "vtrc/server/application.h"  // для основного класса server::application
+#include "vtrc/server/listener/tcp.h" // слушатель TCP
 
-#include "vtrc-common/vtrc-connection-iface.h" // информация о соединении
-#include "vtrc-common/vtrc-closure-holder.h"   // RAII класс для замыкания в вызове 
-#include "vtrc-common/vtrc-thread-pool.h"      // управление потоками и сервисом io_service
+#include "vtrc/common/connection-iface.h" // информация о соединении
+#include "vtrc/common/closure-holder.h"   // RAII класс для замыкания в вызове 
+#include "vtrc/common/thread-pool.h"      // управление потоками и сервисом io_service
 
 #include "protocol/hello.pb.h"          // hello protocol. Сгенерированный файл из  hello.proto
 #include "google/protobuf/descriptor.h" // для descriptor( )->full_name( ) 
@@ -214,9 +214,9 @@ int main( int argc, const char **argv )
 
 ```cpp
 
-#include "vtrc-client/vtrc-client.h"       /// client::vtrc_client сам клиент
-#include "vtrc-common/vtrc-thread-pool.h"  /// Управлятор потоками 
-#include "vtrc-common/vtrc-stub-wrapper.h" /// Обертка для использоания Stub-классов
+#include "vtrc/client/client.h"       /// client::vtrc_client сам клиент
+#include "vtrc/common/thread-pool.h"  /// Управлятор потоками 
+#include "vtrc/common/stub-wrapper.h" /// Обертка для использоания Stub-классов
                                            /// без обертки можно вполне обойтись
 
 #include "protocol/hello.pb.h"  /// сгенерированные классы для работы с протоколом
